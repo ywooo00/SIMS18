@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>전화번호 관리</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body{
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    /* 커스텀 스크롤바 */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f1f1;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <div class="h-screen flex flex-col">
+    <!-- 헤더 -->
+    <div class="bg-white border-b border-gray-200 px-6 py-4 shrink-0">
+      <div class="flex items-center justify-between">
+        <h1 class="text-xl font-bold text-gray-900">전화번호 관리</h1>
+        <div class="text-sm text-gray-500">
+          HOME &gt; 관리자 &gt; 전화번호 &gt; 
+          <span class="font-medium text-gray-900">전화번호관리</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 탭 -->
+    <div class="bg-white border-b border-gray-200 px-6 shrink-0">
+      <div class="flex flex-wrap" id="tabs-container">
+        <!-- 동적으로 생성됨 -->
+      </div>
+    </div>
+
+    <!-- 검색 조건 -->
+    <div class="bg-white border-b border-gray-200 px-6 py-4 shrink-0" >
+      <div class="bg-gray-50 rounded-lg border border-gray-200 p-4" style="display:flex; justify-content:space-between; gap:20px;">
+        <div class="flex items-center gap-4"  style="flex:1;">
+          <div class="w-40">
+            <label class="block text-xs text-gray-500 mb-1">사이트</label>
+            <select
+              id="search-site"
+              class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+              onchange="applyFilters()"
+            >
+              <option value="">전체</option>
+            </select>
+          </div>
+          <div class="w-32">
+            <label class="block text-xs text-gray-500 mb-1">권역</label>
+            <select
+              id="search-region"
+              class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+              onchange="applyFilters()"
+            >
+              <option value="">전체</option>
+            </select>
+          </div>
+          <div class="flex-1">
+            <label class="block text-xs text-gray-500 mb-1">검색</label>
+            <div class="relative">
+              <input
+                type="text"
+                id="search-keyword"
+                placeholder="센터명, 주소, 전화번호 검색..."
+                class="w-full border border-gray-300 rounded px-3 py-2 pl-9 text-sm focus:ring-2 focus:ring-blue-500"
+                oninput="applyFilters()"
+              />
+              <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+          </div>
+          
+        </div>
+         <div class="flex items-end">
+            <button
+              onclick="resetSearch()"
+              class="flex items-center gap-1 px-3 py-2 text-sm text-gray-600 border border-gray-300 rounded hover:bg-gray-100"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              초기화
+            </button>
+          </div>
+      </div>
+     
+    </div>
+
+    <!-- 메인 컨텐츠 -->
+    <div class="flex flex-1 overflow-hidden">
+      <!-- 왼쪽: 센터 목록 -->
+      <div id="list-panel" class="w-full bg-white flex flex-col h-full transition-all">
+        <!-- 목록 헤더 -->
+        <div class="px-6 py-3 border-b border-gray-200 flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-4">
+            <h2 class="font-semibold text-gray-800 flex items-center gap-2">
+              <span class="w-2 h-2 bg-blue-500 rounded-full"></span>
+              <span id="list-title">서비스센터</span> 목록
+            </h2>
+            <span class="text-sm text-gray-500">총 <span id="total-count">12</span>건</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              onclick="deleteSelected()"
+              id="delete-btn"
+              class="px-3 py-1.5 border border-gray-300 text-gray-400 rounded text-xs font-medium"
+            >
+              삭제 (<span id="selected-count">0</span>)
+            </button>
+            <button
+              onclick="openDetailPanel(null)"
+              class="px-3 py-1.5 bg-blue-500 text-white rounded text-xs font-medium hover:bg-blue-600"
+            >
+              + 신규등록
+            </button>
+          </div>
+        </div>
+
+        <!-- 테이블 -->
+        <div class="flex-1 overflow-y-auto custom-scrollbar">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 sticky top-0">
+              <tr>
+                <th class="w-10 py-3 px-3 border-b border-gray-200">
+                  <input
+                    type="checkbox"
+                    id="select-all"
+                    onchange="toggleSelectAll()"
+                    class="w-4 h-4 rounded"
+                  />
+                </th>
+                <th class="py-3 px-3 text-left text-gray-600 border-b w-16">권역</th>
+                <th class="py-3 px-3 text-left text-gray-600 border-b w-48">센터명</th>
+                <th class="py-3 px-3 text-left text-gray-600 border-b">주소</th>
+                <th class="py-3 px-3 text-left text-gray-600 border-b w-32">전화번호</th>
+                <th class="py-3 px-3 text-center text-gray-600 border-b w-16">직영</th>
+              </tr>
+            </thead>
+            <tbody id="center-tbody">
+              <!-- 동적으로 생성됨 -->
+            </tbody>
+          </table>
+
+          <!-- 빈 상태 -->
+          <div id="empty-state" class="hidden flex items-center justify-center h-40 text-gray-400">
+            <div class="text-center">
+              <svg class="w-12 h-12 mx-auto mb-2 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+              <p class="text-sm">검색 결과가 없습니다</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 페이지네이션 -->
+        <div class="px-6 py-3 border-t border-gray-200 flex items-center justify-between bg-gray-50 shrink-0">
+          <span class="text-xs text-gray-500" id="pagination-info">1-10 / 12건</span>
+          <div class="flex items-center gap-1" id="pagination-buttons">
+            <!-- 동적으로 생성됨 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 오른쪽: 상세/편집 패널 -->
+      <div id="detail-panel" class="hidden w-2/5 bg-gray-50 border-l border-gray-200 flex flex-col h-full">
+        <!-- 패널 헤더 -->
+        <div class="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between shrink-0">
+          <div>
+            <h2 class="font-bold text-gray-800" id="detail-title">센터 정보 수정</h2>
+            <p class="text-sm text-gray-500" id="detail-subtitle"></p>
+          </div>
+          <button
+            onclick="closeDetailPanel()"
+            class="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400"
+          >
+            ✕
+          </button>
+        </div>
+
+        <!-- 패널 바디 -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
+          <!-- 기본 정보 -->
+          <div class="bg-white rounded-lg border border-gray-200 p-4">
+            <h3 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+              <span class="w-1 h-4 bg-blue-500 rounded"></span>
+              기본 정보
+            </h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">센터코드</label>
+                <input
+                  type="text"
+                  id="detail-code"
+                  placeholder="자동생성"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-gray-50"
+                  readonly
+                />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">센터명 <span class="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  id="detail-name"
+                  placeholder="센터명 입력"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">권역 <span class="text-red-500">*</span></label>
+                <select
+                  id="detail-region"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">선택</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">대표자</label>
+                <input
+                  type="text"
+                  id="detail-representative"
+                  placeholder="대표자명"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">직영여부</label>
+                <select
+                  id="detail-isdirect"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="N">N (대리점)</option>
+                  <option value="Y">Y (직영)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">가입조건</label>
+                <select
+                  id="detail-joincondition"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="Y">Y (가입가능)</option>
+                  <option value="N">N (가입불가)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 연락처 -->
+          <div class="bg-white rounded-lg border border-gray-200 p-4">
+            <h3 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+              <span class="w-1 h-4 bg-green-500 rounded"></span>
+              연락처
+            </h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">전화번호 <span class="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  id="detail-phone"
+                  placeholder="02-000-0000"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">FAX</label>
+                <input
+                  type="text"
+                  id="detail-fax"
+                  placeholder="02-000-0000"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">E-Mail 1</label>
+                <input
+                  type="email"
+                  id="detail-email1"
+                  placeholder="email@example.com"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">E-Mail 2</label>
+                <input
+                  type="email"
+                  id="detail-email2"
+                  placeholder="email@example.com"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- 주소 -->
+          <div class="bg-white rounded-lg border border-gray-200 p-4">
+            <h3 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+              <span class="w-1 h-4 bg-orange-500 rounded"></span>
+              주소
+            </h3>
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">주소 <span class="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  id="detail-address"
+                  placeholder="기본 주소"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">상세 주소</label>
+                <input
+                  type="text"
+                  id="detail-addressdetail"
+                  placeholder="상세 주소 (도로명, 우편번호 등)"
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">약도 URL</label>
+                <input
+                  type="text"
+                  id="detail-mapurl"
+                  placeholder="http://..."
+                  class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- 관계사 (계약) -->
+          <div class="bg-white rounded-lg border border-gray-200 p-4">
+            <h3 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+              <span class="w-1 h-4 bg-purple-500 rounded"></span>
+              관계사 (서비스 제공 사이트)
+            </h3>
+            <div class="flex flex-wrap gap-2" id="contracts-container">
+              <!-- 동적으로 생성됨 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 패널 푸터 -->
+        <div class="bg-white border-t border-gray-200 px-6 py-4 flex items-center justify-between shrink-0">
+          <button
+            id="detail-delete-btn"
+            onclick="deleteCurrentCenter()"
+            class="hidden px-4 py-2 border border-red-500 text-red-500 rounded text-sm font-medium hover:bg-red-50"
+          >
+            삭제
+          </button>
+          <div id="detail-delete-placeholder"></div>
+          <div class="flex gap-2">
+            <button
+              onclick="closeDetailPanel()"
+              class="px-4 py-2 border border-gray-300 text-gray-700 rounded text-sm font-medium hover:bg-gray-50"
+            >
+              취소
+            </button>
+            <button
+              id="detail-save-btn"
+              onclick="saveCenter()"
+              class="px-6 py-2 bg-blue-500 text-white rounded text-sm font-medium hover:bg-blue-600"
+            >
+              등록
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 데이터
+    const tabs = [
+      { id: 'service', label: '서비스센터', count: 12 },
+      { id: 'education', label: '교육센터', count: 5 },
+      { id: 'dealer', label: '대리점', count: 8 },
+      { id: 'affiliate', label: '관계사', count: 3 },
+      { id: 'consumable', label: '소모품대리점', count: 6 },
+      { id: 'tgservice', label: 'TG삼보서비스', count: 4 },
+      { id: 'skn', label: 'SKN서비스센터', count: 2 }
+    ];
+
+    const sites = ['TG', 'TG&Co', 'EPSON', 'FUJI XEROX', 'Amway', 'Huawei', 'ZTE', 'EZVIZ', 'LOGITECH', 'Lenovo', '이마트'];
+    const regions = ['서울', '인천', '경기', '강원', '충북', '충남', '대전', '전북', '전남', '광주', '경북', '경남', '대구', '부산', '울산', '제주'];
+
+    const centers = [
+      { 
+        id: 1, type: 'service', code: '0000849', name: '강남센터', region: '서울', 
+        address: '서울 강남구 역삼동 830 호야빌딩 501호',
+        addressDetail: '서울 강남구 강남대로78길 22 호야빌딩 501호 (우)06243',
+        phone: '02-563-3582', fax: '02-3462-3582', email1: 'gangnam@tg.co.kr', email2: '',
+        representative: '구현호', isDirect: 'N',
+        contracts: ['TG', 'TG&Co', 'EPSON', 'FUJI XEROX', 'Amway', 'Huawei', 'ZTE', 'EZVIZ'],
+        mapUrl: 'http://naver.me/G6KDb65S', sr30Code1: '', sr30Code2: '', joinCondition: 'Y'
+      },
+      { 
+        id: 2, type: 'service', code: '0000850', name: '강동센터', region: '서울',
+        address: '서울 강동구 둔촌동 436-3 하나빌딩 401호',
+        addressDetail: '서울 강동구 양재대로 1424 하나빌딩 401호 (우)05362',
+        phone: '02-476-3582', fax: '02-476-3583', email1: 'gangdong@tg.co.kr', email2: '',
+        representative: '김철수', isDirect: 'N', contracts: ['TG', 'TG&Co', 'EPSON'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'Y'
+      },
+      { 
+        id: 3, type: 'service', code: '0000851', name: '강북센터', region: '서울',
+        address: '서울시 성북구 월계로 30 4층 (2K빌딩)', addressDetail: '',
+        phone: '02-912-3582', fax: '02-912-3583', email1: 'gangbuk@tg.co.kr', email2: '',
+        representative: '박영희', isDirect: 'Y', contracts: ['TG', 'TG&Co'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'Y'
+      },
+      { 
+        id: 4, type: 'service', code: '0000852', name: '마포센터', region: '서울',
+        address: '서울 마포구 신수동 47-17 6층',
+        addressDetail: '서울 마포구 독막로 230 6층 (우)04090',
+        phone: '02-322-3582', fax: '02-322-3583', email1: 'mapo@tg.co.kr', email2: '',
+        representative: '이승기', isDirect: 'N', contracts: ['TG', 'EPSON', 'Huawei'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'Y'
+      },
+      { 
+        id: 5, type: 'service', code: '0000853', name: '사당센터', region: '서울',
+        address: '서울 동작구 남부순환로 2057 (사당동) 4층',
+        addressDetail: '서울 동작구 남부순환로 2057 4층 1046-11 (우)07024',
+        phone: '02-533-3582', fax: '02-533-3583', email1: 'sadang@tg.co.kr', email2: '',
+        representative: '최민수', isDirect: 'N', contracts: ['TG', 'TG&Co', 'LOGITECH'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'Y'
+      },
+      { 
+        id: 6, type: 'service', code: '0000854', name: '신도림테크노센터', region: '서울',
+        address: '서울 구로구 구로동 3-25 신도림테크노마트 3층 77~79호',
+        addressDetail: '서울 구로구 새말로 97 신도림테크노마트 3층 77-79호 (우)08288',
+        phone: '02-2636-3582', fax: '02-2636-3583', email1: 'sindorim@tg.co.kr', email2: '',
+        representative: '정수진', isDirect: 'Y', contracts: ['TG', 'TG&Co', 'EPSON', 'FUJI XEROX'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'Y'
+      },
+      { 
+        id: 7, type: 'service', code: '0000855', name: '부평센터', region: '인천',
+        address: '인천 부평구 부평동 604-15 오상자이엘빌딩 2층',
+        addressDetail: '인천 부평구 육동로 36 오상자이엘빌딩 2층 (우)21406',
+        phone: '032-502-3582', fax: '032-502-3583', email1: 'bupyeong@tg.co.kr', email2: '',
+        representative: '강호동', isDirect: 'N', contracts: ['TG', 'EPSON'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'Y'
+      },
+      { 
+        id: 8, type: 'service', code: '0000856', name: '강릉센터', region: '강원',
+        address: '강원 강릉시 포남동 1081-8 2층',
+        addressDetail: '강원 강릉시 가작로 307 2층 (우)25486',
+        phone: '033-645-3582', fax: '033-645-3583', email1: 'gangneung@tg.co.kr', email2: '',
+        representative: '유재석', isDirect: 'N', contracts: ['TG'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'Y'
+      },
+      { 
+        id: 9, type: 'service', code: '0000857', name: '양구센터(지정점/더블클릭)', region: '강원',
+        address: '강원 양구군 양구읍 상리 527-4',
+        addressDetail: '강원 양구군 양구읍 양록길22번길',
+        phone: '033-481-3582', fax: '033-481-3583', email1: 'yanggu@tg.co.kr', email2: '',
+        representative: '신동엽', isDirect: 'N', contracts: ['TG'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'N'
+      },
+      { 
+        id: 10, type: 'service', code: '0000858', name: '영월센터(지정점/진시스템)', region: '강원',
+        address: '강원 영월군 영월읍 169-2',
+        addressDetail: '강원 영월군 영월읍하송로 103-7',
+        phone: '033-373-3582', fax: '033-373-3583', email1: 'youngwol@tg.co.kr', email2: '',
+        representative: '하하', isDirect: 'N', contracts: ['TG'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'N'
+      },
+      { 
+        id: 11, type: 'service', code: '0000859', name: '원주센터', region: '강원',
+        address: '강원 원주시 학성동 331-6 1층',
+        addressDetail: '강원 원주시 평원로 114 1층(우)26414',
+        phone: '033-731-3582', fax: '033-731-3583', email1: 'wonju@tg.co.kr', email2: '',
+        representative: '송지효', isDirect: 'N', contracts: ['TG', 'EPSON'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'Y'
+      },
+      { 
+        id: 12, type: 'service', code: '0000860', name: '인제센터(지정점/초록색)', region: '강원',
+        address: '강원 인제군 인제읍 인제로193번길 4 (상동리, KR빌딩) 101호(우)24631',
+        addressDetail: '',
+        phone: '033-461-3582', fax: '033-461-3583', email1: 'inje@tg.co.kr', email2: '',
+        representative: '김종국', isDirect: 'N', contracts: ['TG'],
+        mapUrl: '', sr30Code1: '', sr30Code2: '', joinCondition: 'N'
+      }
+    ];
+
+    // 상태
+    let activeTab = 'service';
+    let currentPage = 1;
+    const ITEMS_PER_PAGE = 10;
+    let selectedRows = [];
+    let currentCenter = null;
+    let editContracts = [];
+
+    // 초기화
+    function init() {
+      renderTabs();
+      populateSelects();
+      applyFilters();
+    }
+
+    // 탭 렌더링
+    function renderTabs() {
+      const container = document.getElementById('tabs-container');
+      container.innerHTML = tabs.map(tab => `
+        <button
+          onclick="switchTab('${tab.id}')"
+          id="tab-${tab.id}"
+          class="px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+            tab.id === activeTab
+              ? 'border-blue-500 text-blue-600'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }"
+        >
+          ${tab.label}
+        </button>
+      `).join('');
+    }
+
+    // 셀렉트 박스 채우기
+    function populateSelects() {
+      const siteSelect = document.getElementById('search-site');
+      const regionSelect = document.getElementById('search-region');
+      const detailRegionSelect = document.getElementById('detail-region');
+      
+      siteSelect.innerHTML = '<option value="">전체</option>' + 
+        sites.map(s => `<option value="${s}">${s}</option>`).join('');
+      
+      regionSelect.innerHTML = '<option value="">전체</option>' + 
+        regions.map(r => `<option value="${r}">${r}</option>`).join('');
+      
+      detailRegionSelect.innerHTML = '<option value="">선택</option>' + 
+        regions.map(r => `<option value="${r}">${r}</option>`).join('');
+    }
+
+    // 탭 전환
+    function switchTab(tab) {
+      activeTab = tab;
+      currentPage = 1;
+      selectedRows = [];
+      currentCenter = null;
+      
+      renderTabs();
+      resetSearch();
+      closeDetailPanel();
+      
+      const tabInfo = tabs.find(t => t.id === tab);
+      document.getElementById('list-title').textContent = tabInfo.label;
+    }
+
+    // 필터 적용
+    function applyFilters() {
+      const currentCenters = centers.filter(c => c.type === activeTab);
+      const site = document.getElementById('search-site').value;
+      const region = document.getElementById('search-region').value;
+      const keyword = document.getElementById('search-keyword').value.toLowerCase();
+      
+      let filtered = currentCenters.filter(center => {
+        const matchSite = !site || center.contracts.includes(site);
+        const matchRegion = !region || center.region === region;
+        const matchKeyword = !keyword ||
+          center.name.toLowerCase().includes(keyword) ||
+          center.address.toLowerCase().includes(keyword) ||
+          center.phone.includes(keyword);
+        return matchSite && matchRegion && matchKeyword;
+      });
+      
+      currentPage = 1;
+      renderTable(filtered);
+      renderPagination(filtered);
+      updateTotalCount(filtered.length);
+    }
+
+    // 테이블 렌더링
+    function renderTable(filteredCenters) {
+      const tbody = document.getElementById('center-tbody');
+      const emptyState = document.getElementById('empty-state');
+      
+      const totalPages = Math.ceil(filteredCenters.length / ITEMS_PER_PAGE);
+      const startIdx = (currentPage - 1) * ITEMS_PER_PAGE;
+      const endIdx = startIdx + ITEMS_PER_PAGE;
+      const pageCenters = filteredCenters.slice(startIdx, endIdx);
+      
+      if (pageCenters.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      
+      emptyState.classList.add('hidden');
+      
+      tbody.innerHTML = pageCenters.map(center => `
+        <tr
+          onclick="selectCenter(${center.id})"
+          class="border-b border-gray-100 cursor-pointer transition-colors ${
+            currentCenter?.id === center.id ? 'bg-blue-50' : 'hover:bg-gray-50'
+          }"
+        >
+          <td class="py-3 px-3 text-center" onclick="event.stopPropagation()">
+            <input
+              type="checkbox"
+              ${selectedRows.includes(center.id) ? 'checked' : ''}
+              onchange="toggleRow(${center.id})"
+              class="w-4 h-4 rounded"
+            />
+          </td>
+          <td class="py-3 px-3">
+            <span class="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs">
+              ${center.region}
+            </span>
+          </td>
+          <td class="py-3 px-3">
+            <p class="font-medium ${currentCenter?.id === center.id ? 'text-blue-700' : 'text-gray-800'}">
+              ${center.name}
+            </p>
+          </td>
+          <td class="py-3 px-3 text-gray-600">
+            <p class="truncate max-w-md">${center.address}</p>
+            ${center.addressDetail ? `<p class="text-xs text-gray-400 truncate max-w-md">${center.addressDetail}</p>` : ''}
+          </td>
+          <td class="py-3 px-3 text-gray-600 font-mono text-xs">${center.phone}</td>
+          <td class="py-3 px-3 text-center">
+            ${center.isDirect === 'Y' 
+              ? '<span class="px-2 py-0.5 bg-blue-100 text-blue-600 rounded text-xs font-medium">직영</span>'
+              : '<span class="text-gray-300">-</span>'
+            }
+          </td>
+        </tr>
+      `).join('');
+      
+      updateSelectAllCheckbox(pageCenters);
+    }
+
+    // 페이지네이션 렌더링
+    function renderPagination(filteredCenters) {
+      const totalPages = Math.ceil(filteredCenters.length / ITEMS_PER_PAGE);
+      
+      const startIdx = (currentPage - 1) * ITEMS_PER_PAGE + 1;
+      const endIdx = Math.min(currentPage * ITEMS_PER_PAGE, filteredCenters.length);
+      
+      document.getElementById('pagination-info').textContent = 
+        filteredCenters.length > 0 ? `${startIdx}-${endIdx} / ${filteredCenters.length}건` : '0건';
+      
+      if (totalPages <= 1) {
+        document.getElementById('pagination-buttons').innerHTML = '<div></div>';
+        return;
+      }
+      
+      const maxVisible = 5;
+      let start = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+      let end = Math.min(totalPages, start + maxVisible - 1);
+      
+      if (end - start + 1 < maxVisible) {
+        start = Math.max(1, end - maxVisible + 1);
+      }
+      
+      let pages = [];
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      
+      const buttonsHtml = `
+        <button
+          onclick="goToPage(1)"
+          ${currentPage === 1 ? 'disabled' : ''}
+          class="px-2 py-1 text-xs rounded ${currentPage === 1 ? 'text-gray-300' : 'text-gray-600 hover:bg-gray-100'}"
+        >«</button>
+        <button
+          onclick="goToPage(${Math.max(1, currentPage - 1)})"
+          ${currentPage === 1 ? 'disabled' : ''}
+          class="px-2 py-1 text-xs rounded ${currentPage === 1 ? 'text-gray-300' : 'text-gray-600 hover:bg-gray-100'}"
+        >‹</button>
+        ${pages.map(p => `
+          <button
+            onclick="goToPage(${p})"
+            class="px-2.5 py-1 text-xs rounded ${p === currentPage ? 'bg-blue-500 text-white' : 'text-gray-600 hover:bg-gray-100'}"
+          >${p}</button>
+        `).join('')}
+        <button
+          onclick="goToPage(${Math.min(totalPages, currentPage + 1)})"
+          ${currentPage === totalPages ? 'disabled' : ''}
+          class="px-2 py-1 text-xs rounded ${currentPage === totalPages ? 'text-gray-300' : 'text-gray-600 hover:bg-gray-100'}"
+        >›</button>
+        <button
+          onclick="goToPage(${totalPages})"
+          ${currentPage === totalPages ? 'disabled' : ''}
+          class="px-2 py-1 text-xs rounded ${currentPage === totalPages ? 'text-gray-300' : 'text-gray-600 hover:bg-gray-100'}"
+        >»</button>
+      `;
+      
+      document.getElementById('pagination-buttons').innerHTML = buttonsHtml;
+    }
+
+    // 페이지 이동
+    function goToPage(page) {
+      currentPage = page;
+      applyFilters();
+    }
+
+    // 총 개수 업데이트
+    function updateTotalCount(count) {
+      document.getElementById('total-count').textContent = count;
+    }
+
+    // 검색 초기화
+    function resetSearch() {
+      document.getElementById('search-site').value = '';
+      document.getElementById('search-region').value = '';
+      document.getElementById('search-keyword').value = '';
+      currentPage = 1;
+      applyFilters();
+    }
+
+    // 행 선택
+    function toggleRow(id) {
+      if (selectedRows.includes(id)) {
+        selectedRows = selectedRows.filter(i => i !== id);
+      } else {
+        selectedRows.push(id);
+      }
+      updateSelectedCount();
+      applyFilters();
+    }
+
+    // 전체 선택
+    function toggleSelectAll() {
+      const currentCenters = centers.filter(c => c.type === activeTab);
+      const filtered = getFilteredCenters(currentCenters);
+      const pageCenters = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+      const pageIds = pageCenters.map(c => c.id);
+      
+      const allSelected = pageIds.every(id => selectedRows.includes(id));
+      
+      if (allSelected) {
+        selectedRows = selectedRows.filter(id => !pageIds.includes(id));
+      } else {
+        selectedRows = [...new Set([...selectedRows, ...pageIds])];
+      }
+      
+      updateSelectedCount();
+      applyFilters();
+    }
+
+    // 전체 선택 체크박스 업데이트
+    function updateSelectAllCheckbox(pageCenters) {
+      const selectAll = document.getElementById('select-all');
+      const pageIds = pageCenters.map(c => c.id);
+      selectAll.checked = pageCenters.length > 0 && pageIds.every(id => selectedRows.includes(id));
+    }
+
+    // 선택 개수 업데이트
+    function updateSelectedCount() {
+      document.getElementById('selected-count').textContent = selectedRows.length;
+      const deleteBtn = document.getElementById('delete-btn');
+      
+      if (selectedRows.length > 0) {
+        deleteBtn.className = 'px-3 py-1.5 border rounded text-xs font-medium border-red-500 text-red-500 hover:bg-red-50';
+      } else {
+        deleteBtn.className = 'px-3 py-1.5 border rounded text-xs font-medium border-gray-300 text-gray-400';
+      }
+    }
+
+    // 필터링된 센터 가져오기
+    function getFilteredCenters(currentCenters) {
+      const site = document.getElementById('search-site').value;
+      const region = document.getElementById('search-region').value;
+      const keyword = document.getElementById('search-keyword').value.toLowerCase();
+      
+      return currentCenters.filter(center => {
+        const matchSite = !site || center.contracts.includes(site);
+        const matchRegion = !region || center.region === region;
+        const matchKeyword = !keyword ||
+          center.name.toLowerCase().includes(keyword) ||
+          center.address.toLowerCase().includes(keyword) ||
+          center.phone.includes(keyword);
+        return matchSite && matchRegion && matchKeyword;
+      });
+    }
+
+    // 센터 선택
+    function selectCenter(id) {
+      const center = centers.find(c => c.id === id);
+      if (center) {
+        openDetailPanel(center);
+      }
+    }
+
+    // 상세 패널 열기
+    function openDetailPanel(center) {
+      const listPanel = document.getElementById('list-panel');
+      const detailPanel = document.getElementById('detail-panel');
+      
+      listPanel.className = 'w-3/5 bg-white flex flex-col h-full transition-all';
+      detailPanel.classList.remove('hidden');
+      
+      if (center) {
+        // 수정 모드
+        currentCenter = { ...center };
+        editContracts = [...center.contracts];
+        
+        document.getElementById('detail-title').textContent = '센터 정보 수정';
+        document.getElementById('detail-subtitle').textContent = center.name;
+        document.getElementById('detail-delete-btn').classList.remove('hidden');
+        document.getElementById('detail-delete-placeholder').innerHTML = '';
+        document.getElementById('detail-save-btn').textContent = '수정';
+        
+        // 폼 채우기
+        document.getElementById('detail-code').value = center.code;
+        document.getElementById('detail-name').value = center.name;
+        document.getElementById('detail-region').value = center.region;
+        document.getElementById('detail-representative').value = center.representative;
+        document.getElementById('detail-isdirect').value = center.isDirect;
+        document.getElementById('detail-joincondition').value = center.joinCondition;
+        document.getElementById('detail-phone').value = center.phone;
+        document.getElementById('detail-fax').value = center.fax;
+        document.getElementById('detail-email1').value = center.email1;
+        document.getElementById('detail-email2').value = center.email2;
+        document.getElementById('detail-address').value = center.address;
+        document.getElementById('detail-addressdetail').value = center.addressDetail;
+        document.getElementById('detail-mapurl').value = center.mapUrl;
+        
+        renderContracts();
+      } else {
+        // 신규 등록 모드
+        currentCenter = { id: null, type: activeTab };
+        editContracts = [];
+        
+        document.getElementById('detail-title').textContent = '신규 센터 등록';
+        document.getElementById('detail-subtitle').textContent = '';
+        document.getElementById('detail-delete-btn').classList.add('hidden');
+        document.getElementById('detail-delete-placeholder').innerHTML = '<div></div>';
+        document.getElementById('detail-save-btn').textContent = '등록';
+        
+        // 폼 초기화
+        document.getElementById('detail-code').value = '';
+        document.getElementById('detail-name').value = '';
+        document.getElementById('detail-region').value = '';
+        document.getElementById('detail-representative').value = '';
+        document.getElementById('detail-isdirect').value = 'N';
+        document.getElementById('detail-joincondition').value = 'Y';
+        document.getElementById('detail-phone').value = '';
+        document.getElementById('detail-fax').value = '';
+        document.getElementById('detail-email1').value = '';
+        document.getElementById('detail-email2').value = '';
+        document.getElementById('detail-address').value = '';
+        document.getElementById('detail-addressdetail').value = '';
+        document.getElementById('detail-mapurl').value = '';
+        
+        renderContracts();
+      }
+    }
+
+    // 관계사 버튼 렌더링
+    function renderContracts() {
+      const container = document.getElementById('contracts-container');
+      container.innerHTML = sites.map(site => `
+        <button
+          onclick="toggleContract('${site}')"
+          class="px-3 py-1.5 rounded text-xs font-medium transition-all ${
+            editContracts.includes(site)
+              ? 'bg-blue-500 text-white'
+              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+          }"
+        >
+          ${editContracts.includes(site) ? '✓ ' : ''}${site}
+        </button>
+      `).join('');
+    }
+
+    // 관계사 토글
+    function toggleContract(site) {
+      if (editContracts.includes(site)) {
+        editContracts = editContracts.filter(s => s !== site);
+      } else {
+        editContracts.push(site);
+      }
+      renderContracts();
+    }
+
+    // 상세 패널 닫기
+    function closeDetailPanel() {
+      const listPanel = document.getElementById('list-panel');
+      const detailPanel = document.getElementById('detail-panel');
+      
+      listPanel.className = 'w-full bg-white flex flex-col h-full transition-all';
+      detailPanel.classList.add('hidden');
+      
+      currentCenter = null;
+      editContracts = [];
+      applyFilters();
+    }
+
+    // 삭제 선택된 항목
+    function deleteSelected() {
+      if (selectedRows.length === 0) return;
+      
+      if (confirm(`선택한 ${selectedRows.length}개의 센터를 삭제하시겠습니까?`)) {
+        selectedRows = [];
+        if (currentCenter && selectedRows.includes(currentCenter.id)) {
+          closeDetailPanel();
+        }
+        updateSelectedCount();
+        applyFilters();
+        alert('삭제되었습니다.');
+      }
+    }
+
+    // 현재 센터 삭제
+    function deleteCurrentCenter() {
+      if (!currentCenter || !currentCenter.id) return;
+      
+      if (confirm('이 센터를 삭제하시겠습니까?')) {
+        closeDetailPanel();
+        alert('삭제되었습니다.');
+      }
+    }
+
+    // 저장
+    function saveCenter() {
+      const name = document.getElementById('detail-name').value;
+      const region = document.getElementById('detail-region').value;
+      const phone = document.getElementById('detail-phone').value;
+      const address = document.getElementById('detail-address').value;
+      
+      if (!name || !region || !phone || !address) {
+        alert('필수 항목을 입력해주세요.');
+        return;
+      }
+      
+      if (currentCenter && currentCenter.id) {
+        alert('센터 정보가 수정되었습니다.');
+      } else {
+        alert('새 센터가 등록되었습니다.');
+      }
+      
+      closeDetailPanel();
+    }
+
+    // 초기화 실행
+    init();
+  </script>
+</body>
+</html>
